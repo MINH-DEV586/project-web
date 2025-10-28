@@ -1,22 +1,27 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { auth } from "../firebase";
+import { LocalService } from "../localService";
 
 const Register: React.FC = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const navigate = useNavigate();
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await createUserWithEmailAndPassword(auth, email, password);
-      navigate("/dashboard");
-    } catch (error) {
-      console.error("Registration failed:", error);
-      alert("Failed to register. Please try again.");
+    const users = LocalService.getUsers();
+
+    if (users.find((u) => u.email === email)) {
+      alert("Email này đã được đăng ký!");
+      return;
     }
+
+    const newUser = { email, password };
+    LocalService.saveUsers([...users, newUser]);
+    LocalService.setCurrentUserEmail(email);
+
+    alert("Đăng ký thành công!");
+    navigate("/dashboard");
   };
 
   return (
@@ -26,8 +31,9 @@ const Register: React.FC = () => {
         className="p-8 bg-white shadow-lg rounded-lg max-w-sm w-full"
       >
         <h1 className="text-3xl font-bold text-gray-800 mb-6 text-center">
-          Register
+          Đăng ký
         </h1>
+
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Email
@@ -37,36 +43,39 @@ const Register: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500 transition duration-200"
-            placeholder="Enter your email"
+            placeholder="Nhập email"
             required
           />
         </div>
+
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password
+            Mật khẩu
           </label>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-green-500 focus:border-green-500 transition duration-200"
-            placeholder="Enter your password"
+            placeholder="Nhập mật khẩu"
             required
           />
         </div>
+
         <button
           type="submit"
           className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 transition duration-200 font-semibold"
         >
-          Register
+          Đăng ký
         </button>
+
         <p className="mt-4 text-sm text-gray-500 text-center">
-          Already have an account?{" "}
+          Đã có tài khoản?{" "}
           <span
             onClick={() => navigate("/login")}
             className="text-green-600 cursor-pointer hover:underline"
           >
-            Login
+            Đăng nhập
           </span>
         </p>
       </form>

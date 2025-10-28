@@ -1,7 +1,5 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "../firebase";
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -10,12 +8,24 @@ const Login: React.FC = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await signInWithEmailAndPassword(auth, email, password);
+
+    // ✅ Lấy danh sách user đã đăng ký (từ localStorage)
+    const users = JSON.parse(localStorage.getItem("users") || "[]");
+
+    // ✅ Tìm user có email và password trùng khớp
+    const user = users.find(
+      (u: any) => u.email === email && u.password === password
+    );
+
+    if (user) {
+      // ✅ Lưu token giả định
+      localStorage.setItem("token", "fake-token-" + Date.now());
+      localStorage.setItem("currentUser", JSON.stringify(user));
+
+      alert("Đăng nhập thành công!");
       navigate("/dashboard");
-    } catch (error) {
-      console.error("Login failed:", error);
-      alert("Invalid email or password.");
+    } else {
+      alert("Sai email hoặc mật khẩu!");
     }
   };
 
@@ -26,8 +36,9 @@ const Login: React.FC = () => {
         className="p-8 bg-white shadow-lg rounded-lg max-w-sm w-full"
       >
         <h1 className="text-3xl font-bold text-gray-800 mb-6 text-center">
-          Login
+          Đăng nhập
         </h1>
+
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Email
@@ -36,37 +47,40 @@ const Login: React.FC = () => {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-200"
-            placeholder="Enter your email"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm"
+            placeholder="Nhập email"
             required
           />
         </div>
+
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password
+            Mật khẩu
           </label>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-200"
-            placeholder="Enter your password"
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm"
+            placeholder="Nhập mật khẩu"
             required
           />
         </div>
+
         <button
           type="submit"
-          className="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition duration-200 font-semibold"
+          className="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg font-semibold hover:bg-indigo-700 transition"
         >
-          Login
+          Đăng nhập
         </button>
+
         <p className="mt-4 text-sm text-gray-500 text-center">
-          Don't have an account?{" "}
+          Chưa có tài khoản?{" "}
           <span
             onClick={() => navigate("/register")}
             className="text-indigo-600 cursor-pointer hover:underline"
           >
-            Register
+            Đăng ký
           </span>
         </p>
       </form>

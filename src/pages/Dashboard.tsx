@@ -1,114 +1,154 @@
 import React, { useEffect, useState } from "react";
-import { database, auth } from "../firebase";
-import { ref, onValue } from "firebase/database";
 import { useNavigate } from "react-router-dom";
 import ExpenseForm from "../components/ExpenseForm";
 import ExpenseItem from "../components/ExpenseItem";
+import ConfirmModal from "../components/ConfirmModal";
 import moment from "moment";
 
-interface Expense {
-  id: string;
-  amount: number;
-  description: string;
-  type: string;
-  date: string;
-}
-
 const Dashboard: React.FC = () => {
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [filterType, setFilterType] = useState("all");
-  const navigate = useNavigate();
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [filterCategory, setFilterCategory] = useState<string>("all");
+  const [editing, setEditing] = useState<any | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  const navigate = useNavigate();
+  const token = localStorage.getItem("token");
+
+  // ✅ Load dữ liệu khi vào trang
   useEffect(() => {
-    const user = auth.currentUser;
-    if (!user) {
+    if (!token) {
       navigate("/login");
       return;
     }
-
-    const expensesRef = ref(database, `expenses/${user.uid}`);
-    const unsubscribe = onValue(expensesRef, (snapshot) => {
-      const data = snapshot.val();
-      const loadedExpenses = [];
-      for (const key in data) {
-        loadedExpenses.push({ id: key, ...data[key] });
-      }
-      setExpenses(loadedExpenses);
-    });
-
-    return () => unsubscribe();
+    loadTransactions();
   }, [navigate]);
 
-  const filteredExpenses =
-    filterType === "all"
-      ? expenses
-      : expenses.filter((expense) => expense.type === filterType);
-
-  const expenseTypes = Array.from(
-    new Set(expenses.map((expense) => expense.type))
-  );
-
-  const groupExpensesByDate = (expenses: Expense[]) => {
-    const group: Record<string, Expense[]> = {};
-
-    expenses.forEach((expense) => {
-      const date = moment(expense.date).format("DD-MM-YYYY");
-
-      if (!group[date]) group[date] = [];
-
-      group[date].push(expense);
-    });
-
-    return group;
+  // ✅ Lấy danh sách từ localStorage
+  const loadTransactions = () => {
+    const saved = localStorage.getItem("transactions");
+    if (saved) {
+      setExpenses(JSON.parse(saved));
+    } else {
+      setExpenses([]);
+    }
   };
 
-  const groupByDate = groupExpensesByDate(filteredExpenses);
+  // ✅ Lưu vào localStorage
+  const saveTransactions = (list: any[]) => {
+    localStorage.setItem("transactions", JSON.stringify(list));
+    setExpenses(list);
+  };
+
+  // ✅ Thêm giao dịch
+  const handleAdd = (expense: any) => {
+    const newItem = {
+      id: Date.now().toString(),
+      ...expense,
+    };
+    const updated = [...expenses, newItem];
+    saveTransactions(updated);
+  };
+
+  // ✅ Sửa giao dịch
+  const handleUpdate = (updatedExpense: any) => {
+    const updated = expenses.map((ex) =>
+      ex.id === updatedExpense.id ? updatedExpense : ex
+    );
+    saveTransactions(updated);
+    setEditing(null);
+  };
+
+  // ✅ Nhấn nút sửa
+  const handleEditClick = (item: any) => {
+    setEditing(item);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // ✅ Xóa giao dịch
+  const confirmDelete = () => {
+    if (!deleteId) return;
+    const updated = expenses.filter((ex) => ex.id !== deleteId);
+    saveTransactions(updated);
+    setDeleteId(null);
+  };
+
+  // ✅ Lọc theo loại
+  const filtered =
+    filterCategory === "all"
+      ? expenses
+      : expenses.filter((e) => e.category === filterCategory);
+
+  // ✅ Nhóm theo ngày
+  const groupByDate = (list: any[]) => {
+    const g: Record<string, any[]> = {};
+    list.forEach((ex) => {
+      const d = moment(ex.date).format("DD-MM-YYYY");
+      if (!g[d]) g[d] = [];
+      g[d].push(ex);
+    });
+    return g;
+  };
+
+  const grouped = groupByDate(filtered);
 
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Dashboard</h1>
-      <ExpenseForm />
-      <div className="my-6 flex items-center">
-        <label className="mr-4 font-medium text-gray-700 text-base">
-          Lọc theo thể loại:
-        </label>
+      <h1 className="text-2xl font-bold mb-4">Dashboard (LocalStorage)</h1>
+
+      <ExpenseForm
+        onAdd={handleAdd}
+        onUpdate={handleUpdate}
+        editItem={editing}
+      />
+
+      {/* Bộ lọc danh mục */}
+      <div className="flex items-center gap-4 my-6">
+        <label className="font-medium">Lọc theo loại giao dịch:</label>
         <select
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          className="min-w-[140px] border border-gray-300 rounded-lg px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400 transition shadow-sm hover:border-blue-400"
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+          className="px-3 py-2 border rounded"
         >
           <option value="all">Tất cả</option>
-          {expenseTypes.map((expenseType) => (
-            <option key={expenseType} value={expenseType}>
-              {expenseType.charAt(0).toUpperCase() + expenseType.slice(1)}
-            </option>
-          ))}
+          <option value="income">Thu nhập</option>
+          <option value="expense">Chi tiêu</option>
         </select>
       </div>
+
+      {/* Danh sách giao dịch */}
       <div className="mt-6">
-        <h2 className="text-xl font-semibold mb-4">
-          Tổng hợp chi tiêu theo ngày:{" "}
-        </h2>
-        {Object.entries(groupByDate)
-          .sort(
-            ([dateA], [dateB]) =>
-              moment(dateB, "DD-MM-YYYY").valueOf() -
-              moment(dateA, "DD-MM-YYYY").valueOf()
-          )
-          .map(([date, expenses]) => (
-            <div>
+        <h2 className="text-xl font-semibold mb-3">Giao dịch</h2>
+
+        {Object.entries(grouped)
+          .sort(([a], [b]) => moment(b, "DD-MM-YYYY").valueOf() - moment(a, "DD-MM-YYYY").valueOf())
+          .map(([date, items]) => (
+            <div key={date} className="mb-4">
               <h3 className="text-lg font-semibold mb-2">{date}</h3>
-              {expenses.map((expense) => (
+              {items.map((ex: any) => (
                 <ExpenseItem
-                  key={expense.id}
-                  amount={expense.amount}
-                  description={expense.description}
-                  type={expense.type}
+                  key={ex.id}
+                  expense={ex}
+                  onEdit={handleEditClick}
+                  onDelete={() => setDeleteId(ex.id)}
                 />
               ))}
             </div>
           ))}
+
+        {expenses.length === 0 && (
+          <p className="text-gray-500 mt-4">Chưa có giao dịch nào.</p>
+        )}
       </div>
+
+      {/* Modal xác nhận xóa */}
+      {deleteId && (
+        <ConfirmModal
+          open={!!deleteId}
+          message="Bạn có chắc muốn xóa giao dịch này?"
+          onConfirm={confirmDelete}
+          onClose={() => setDeleteId(null)}
+        />
+      )}
     </div>
   );
 };
